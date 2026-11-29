@@ -1,6 +1,16 @@
 # shenniu_x1t
 
-为尼康版神牛 X1T-N V25 增加手动闪光（`M`）的 `1/512` 整档，目标闪光灯为 AD200 Pro II。`C.Fn-05` 提供 `1/128`、`1/256` 和 `Lo` 三种功率下限。选 `Lo` 时仍可使用 `1/256`，再降低一格就是 `1/512`。频闪（`Multi`）在 `Lo` 设置下的下限为 `1/256`。
+## 项目概述
+
+这是一个针对尼康版神牛 X1T-N V25 的第三方固件补丁，目的是让旧款引闪器可以无线设置 AD200 Pro II 的 `1/512` 功率。Python 构建脚本以原厂 `.fri` 为输入，校验文件后应用 AVR 补丁并生成可刷写的固件包。
+
+手动闪光（`M`）的 `C.Fn-05` 提供 `1/128`、`1/256` 和 `Lo` 三种功率下限。选择 `Lo` 后，从整档 `1/256` 再降低一格即可到 `1/512`。频闪（`Multi`）在此设置下的功率下限为 `1/256`。
+
+**适用型号为 X1T-N（Nikon）。** 本补丁依赖 V25 的指令地址和原厂文件校验值。X1T-C（Canon）、X1T-S（Sony）、X1T-F（Fujifilm）、X1T-O（Olympus）使用各自的固件，需要分别适配和实机验证。 [神牛 X1 系列固件](https://www.godox.com/product-d/X1C.html)
+
+实测 X1T-N 的 USB DFU ID 为 `03eb:2fea`，对应 Atmel（现 Microchip）`ATxmega128B1` 主控，配有 128 KiB 程序 Flash 和 2 KiB EEPROM。 [Microchip 数据手册](https://ww1.microchip.com/downloads/en/DeviceDoc/Atmel-8330-8-and-16-bit-AVR-Microcontroller-XMEGA-B-ATxmega64B1-ATxmega128B1_Datasheet.pdf)
+
+可直接下载已构建的 `X1T-N_V25_512.fri`，确认机身型号后按第 2 节刷写。 [GitHub Release](https://github.com/liningty/shenniu_x1t/releases/tag/x1t-n-v25-512)
 
 ## 1. 运行程序并生成固件
 
@@ -11,7 +21,7 @@ brew tap osx-cross/avr
 brew install avr-binutils dfu-programmer
 ```
 
-从神牛下载 `X1T-N_V25`，解压后将 `X1T-N_V25.fri` 放在仓库根目录。脚本只接受这个原厂文件，并会校验其 SHA-256。仓库提供构建脚本，固件包由本地生成。 [神牛固件下载](https://www.godox.com/product-d/X1C.html)
+从神牛下载 `X1T-N_V25`，解压后将 `X1T-N_V25.fri` 放在仓库根目录。脚本只接受这个原厂文件，并会校验其 SHA-256。 [神牛固件下载](https://www.godox.com/product-d/X1C.html)
 
 ```sh
 python3 build_x1tn_512.py --help
@@ -24,7 +34,7 @@ python3 build_x1tn_512.py X1T-N_V25.fri X1T-N_V25_512.fri
 
 ### 准备文件和设备
 
-把上一步生成的 `X1T-N_V25_512.fri` 放在仓库根目录，并在该目录执行后续命令。USB DFU 使用 Intel HEX，刷写命令会从 `.fri` 中提取所需文件。
+把生成或下载的 `X1T-N_V25_512.fri` 放在仓库根目录，并在该目录执行后续命令。USB DFU 使用 Intel HEX，刷写命令会从 `.fri` 中提取所需文件。
 
 核对机身型号为 `X1T-N`。关机取出电池，用支持数据传输的 Micro-USB 线连接电脑。实测设备在 USB 中显示为 `DUF GODOX`，厂商和产品 ID 为 `03eb:2fea`。确认电脑只连接这一台待刷设备，并用下面的命令检查 DFU 是否可访问。若报 `no device present`，先检查数据线、USB 接口和连接状态。
 
@@ -106,8 +116,16 @@ dfu-programmer atxmega128b1 read --bin > X1T-N_readback.bin &&
 当前改版的 128 KiB Flash 读回镜像 SHA-256 为 `780693db586c6c407d17390897f6196cfe58382978ea7dccb95501286895002a`。读回完成后可运行 `dfu-programmer atxmega128b1 launch` 退出 DFU，再拔掉 USB、装电池开机。
 
 1. 长按 `CH/OK` 约 2 秒进入 `Fn`。转动拨轮选中 `05`，按 `GR` 进入编辑，选中 `Lo`，再按 `GR` 确认、按 `MODE` 退出。 [神牛 X1N 说明书](https://godox.com/static/upload/file/20230226/1677396354118826.pdf)
-2. 将 AD200 Pro II 设为无线接收，频道、组别和无线 ID 与引闪器匹配。在 X1T-N 上将对应组设为 `M`，先调到整档 `1/256`，再向低功率调一格。LCD 应显示 `Lo`（`1/512`）。向高功率调一格应回到 `1/256`。
+2. 将 AD200 Pro II 设为无线接收，频道、组别和无线 ID 与引闪器匹配。在 X1T-N 上将对应组设为 `M`，先调到整档 `1/256`，再向低功率调一格。引闪器 LCD 显示 `1/Lo`，灯端显示 `1/512`。向高功率调一格应回到 `1/256`。
 3. 分别在 `1/256` 和 `Lo` 按 `TEST` 试闪，记录灯端显示的功率和是否正常出光。若要比较实际输出，固定相机曝光、灯距和环境光，分别拍摄相同目标，或用闪光测光表对比。
 4. 确认设置后等几秒再关机，开机后检查 `C.Fn-05` 和组功率是否保存。想恢复原有的 `1/256` 下限，可将 `C.Fn-05` 切回 `1/256`。
 
-已在一台 X1T-N 上写入并逐字节读回确认。离线验证覆盖两种 LCD 布局、档位调整、无线发包和设置保存。实机菜单和 AD200 Pro II 的光输出仍待确认。
+### 实机照片
+
+两张照片均使用频道 21、A 组、`M` 模式。左图记录 `1/256 +0.3`，右图记录 X1T-N 显示 `1/Lo` 时，AD200 Pro II 显示 `1/512`。
+
+| `1/256 +0.3` | 引闪器 `1/Lo` · 灯端 `1/512` |
+| --- | --- |
+| ![X1T-N 与 AD200 Pro II 的 A 组显示 1/256 加 0.3 档](docs/images/x1tn-ad200-pro-ii-256-plus-03.jpg) | ![X1T-N 的 A 组显示 1/Lo，AD200 Pro II 显示 1/512](docs/images/x1tn-ad200-pro-ii-512.jpg) |
+
+已在一台 X1T-N 上写入并逐字节读回确认。离线验证覆盖两种 LCD 布局、档位调整、无线发包和设置保存。实机照片确认了灯端功率显示，实际光输出仍待测量。
