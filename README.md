@@ -2,9 +2,9 @@
 
 ## 项目概述
 
-本项目研究为神牛 X1T 系列引闪器增加 AD200 Pro II 的 `1/512` 无线功率设置。已发布的改版基于尼康版 X1T-N V25。Python 构建脚本以原厂 `.fri` 为输入，校验文件后应用 AVR 补丁并生成可刷写的固件包。
+本项目为神牛 X1T 系列引闪器增加 AD200 Pro II 的 `1/512` 无线功率设置，保留原有 `1/256` 档位。Python 构建脚本校验原厂 `.fri` 的 SHA-256，并按型号应用对应的 AVR 补丁。
 
-手动闪光（`M`）的 `C.Fn-05` 提供 `1/128`、`1/256` 和 `Lo` 三种功率下限。选择 `Lo` 后，从整档 `1/256` 再降低一格即可到 `1/512`。频闪（`Multi`）在此设置下的功率下限为 `1/256`。
+手动闪光（`M`）下，尼康版在 `C.Fn-05` 选择 `Lo`。佳能、索尼版沿用原厂 `1/256` 选项来启用新档位。三版均可从整档 `1/256` 再降低一格到 `1/512`，引闪器显示 `Lo`。频闪（`Multi`）沿用原厂功率范围。
 
 实测 X1T-N 的 USB DFU ID 为 `03eb:2fea`，对应 Atmel（现 Microchip）`ATxmega128B1` 主控，配有 128 KiB 程序 Flash 和 2 KiB EEPROM。 [Microchip 数据手册](https://ww1.microchip.com/downloads/en/DeviceDoc/Atmel-8330-8-and-16-bit-AVR-Microcontroller-XMEGA-B-ATxmega64B1-ATxmega128B1_Datasheet.pdf)
 
@@ -12,15 +12,17 @@
 
 | 型号 | 已比对的原厂固件 | 硬件平台与封装 | 原厂升级工具 | 改版状态 |
 | --- | --- | --- | --- | --- |
-| X1T-N（Nikon） | `X1T-N_V25.fri` | AVR · `.fri` | G1 | 已发布。实机确认刷写、读回和 AD200 Pro II 的 `1/512` 档位显示，光输出待测量 |
-| X1T-C（Canon） | `X1T-C_V27.fri` | AVR · `.fri` | G1 | 已比对原厂固件，待移植和实机验证 |
-| X1T-S（Sony） | `X1T-S_V19.fri` | AVR · `.fri` | G1 | 已比对原厂固件，待移植和实机验证 |
-| X1T-F（Fujifilm） | `X1T-F_V07.dfu` | ARM Thumb · DfuSe | G2 | 已比对原厂固件，待移植和实机验证 |
-| X1T-O（Olympus / Panasonic） | `X1T-O_V06.dfu` | ARM Thumb · DfuSe | G2 | 已比对原厂固件，待移植和实机验证 |
+| X1T-N（Nikon） | `X1T-N_V25.fri` | AVR · `.fri` | G1 | 实机确认刷写、读回和 AD200 Pro II 的 `1/512` 档位显示，光输出待测量。[下载尼康版](https://github.com/liningty/shenniu_x1t/releases/tag/x1t-n-v25-512) |
+| X1T-C（Canon） | `X1T-C_V27.fri` | AVR · `.fri` | G1 | 实验版。离线验证通过，待实机验证。[下载佳能版](https://github.com/liningty/shenniu_x1t/releases/download/x1t-c-s-512-experimental/X1T-C_V27_512.fri) |
+| X1T-S（Sony） | `X1T-S_V19.fri` | AVR · `.fri` | G1 | 实验版。离线验证通过，待实机验证。[下载索尼版](https://github.com/liningty/shenniu_x1t/releases/download/x1t-c-s-512-experimental/X1T-S_V19_512.fri) |
+| X1T-F（Fujifilm） | `X1T-F_V07.dfu` | ARM Thumb · DfuSe | G2 | 暂不支持 |
+| X1T-O（Olympus / Panasonic） | `X1T-O_V06.dfu` | ARM Thumb · DfuSe | G2 | 暂不支持 |
 
-Canon 和 Sony 的固件封装与尼康版同属 `.fri`。逐一比对尼康 V25 的 23 处补丁入口，同地址的原始字节均不一致。Fujifilm 和 Olympus 的 `.dfu` 使用 ARM 指令和 DfuSe 封装，需要按各自固件移植。 [神牛 X1 系列固件](https://www.godox.com/product-d/X1C.html) · [神牛原厂升级工具](https://godox.com/firmware-launcher-installers/)
+佳能和索尼各自定位了拨轮、LCD、EEPROM 和 RF 功率编码入口。离线模拟覆盖单组和多组调节、`1/256` 与 `Lo` 的功率命令、屏显和设置读写。富士和奥林巴斯版使用 ARM Thumb 指令和 DfuSe 封装，现有 AVR 补丁和 `.fri` 构建器无法直接用于这两个型号，需要独立移植和验证。 [神牛 X1 系列固件](https://www.godox.com/product-d/X1C.html) · [神牛原厂升级工具](https://godox.com/firmware-launcher-installers/)
 
-移植后，每个型号都要用对应实机验证刷写与启动、`1/256` 和 `1/512` 档位、AD200 Pro II 的功率同步与试闪，以及关机后设置保存。当前发布的 `X1T-N_V25_512.fri` 用于尼康版 X1T-N，刷写按第 2 节操作。 [GitHub Release](https://github.com/liningty/shenniu_x1t/releases/tag/x1t-n-v25-512)
+### 刷写风险
+
+这是第三方固件。佳能和索尼的刷写、相机热靴通信、TTL、HSS 和实际闪光输出都需要在对应实机上验证。选错型号或刷写中途断开 USB 可能导致设置丢失、引闪异常或设备无法启动。刷前记录当前设置并保留对应型号的原厂固件。如果设备还能进入 USB 升级模式，可尝试用 Godox G1 刷回原厂版本。
 
 ## 1. 运行程序并生成固件
 
@@ -31,11 +33,13 @@ brew tap osx-cross/avr
 brew install avr-binutils dfu-programmer
 ```
 
-从神牛下载 `X1T-N_V25`，解压后将 `X1T-N_V25.fri` 放在仓库根目录。脚本只接受这个原厂文件，并会校验其 SHA-256。 [神牛固件下载](https://www.godox.com/product-d/X1C.html)
+下载并解压对应型号的原厂固件，将 `.fri` 放在仓库根目录。脚本按原厂文件的 SHA-256 自动选择补丁。 [神牛固件下载](https://www.godox.com/product-d/X1C.html)
 
 ```sh
 python3 build_x1tn_512.py --help
 python3 build_x1tn_512.py X1T-N_V25.fri X1T-N_V25_512.fri
+python3 build_x1tn_512.py X1T-C_V27.fri X1T-C_V27_512.fri
+python3 build_x1tn_512.py X1T-S_V19.fri X1T-S_V19_512.fri
 ```
 
 如果 AVR 工具目录不在 `PATH` 中，可以先把该目录加入 `PATH`，或在构建命令末尾加上 `--toolchain-bin /你的工具链路径/bin`。下方刷写命令也需要从 `PATH` 找到 `avr-objcopy`。脚本会输出改版文件的 SHA-256，并要求使用一个尚未存在的输出文件路径。
@@ -68,7 +72,9 @@ from pathlib import Path
 from build_x1tn_512 import read_firmware, rotate
 
 package = Path("X1T-N_V25_512.fri").read_bytes()
-read_firmware(package)
+header, _, _ = read_firmware(package)
+if not header.startswith(b"X1T-N\0"):
+    sys.exit("此 DFU 流程适用于尼康版 X1T-N")
 Path(sys.argv[1]).write_bytes(rotate(package, decode=True)[32:])
 PY
 
@@ -112,23 +118,31 @@ PY
 
 校验通过后拔掉 USB，装回电池并开机。如果刷写中途出错，保留第一次备份，回滚时使用这份备份。如需退回同一台设备刷写前的状态，使用其备份目录下的 `application.hex` 执行 `flash --erase-first`，确认 EEPROM 已擦空后，用同一目录的 `eeprom.hex` 执行 `flash --eeprom --force`。读回后分别与备份的 `application.bin` 和 `eeprom.bin` 比对，再执行 `launch`。
 
-原厂 `X1T-N_V25.fri` 可在 Windows 上通过 Godox G1 刷写。改版固件的写入和读回使用的是上述 macOS DFU 流程，G1 写入改版 `.fri` 的方式尚未实测。 [神牛升级工具下载](https://godox.com/firmware-launcher-installers/)
+## 3. 在 Windows 上用 Godox G1 刷写
 
-## 3. 验证固件和新档位
+以下是神牛为 X1T-N、X1T-C 和 X1T-S 提供的 G1 流程。改版 `.fri` 保留了对应型号的头部和校验格式，经 G1 刷写仍待实机验证。 [Godox G1 V0.4 下载](https://www.godox.com/firmware-launcher-installers/) · [神牛升级步骤](https://cn.godox.com/FAQ-others/)
 
-改版保留了原厂版本显示 `U-25`。已刷写的设备可以重新连接 USB DFU，单独读回 Flash 检查。
+1. 下载并解压 **Godox G1 Launcher V0.4**，运行安装程序，完成附带的 USB 驱动安装。
+2. 核对引闪器机身标识并下载该型号的 `_512.fri`。用 PowerShell 运行 `Get-FileHash .\X1T-C_V27_512.fri -Algorithm SHA256`，将文件名换成实际下载的文件，与 Release 页面上的 SHA-256 核对。
+3. 在 G1 点击 **Select File**（选择文件），打开对应的 `.fri`。关闭引闪器、取出电池，用支持数据传输的 Micro-USB 线连接电脑。
+4. 点击 **Connect**（连接设备），看到 `Connect completed.` 后点 **Upgrade**（升级）。如果连接失败，检查驱动、USB 数据线和接口。刷写期间保持 USB 连接，等待 `Upgrade completed.`。
+5. 拔掉 USB，装回电池开机，按下一节检查档位。如果引闪器启动异常且 G1 仍能连接，选择该型号的原厂 `.fri`，按相同步骤回退。
+
+## 4. 验证固件和新档位
+
+改版保留了原厂版本显示（尼康 `U-25`、佳能 `U-27`、索尼 `U-19`）。尼康版可重新连接 USB DFU，单独读回 Flash 检查。
 
 ```sh
 dfu-programmer atxmega128b1 read --bin > X1T-N_readback.bin &&
   shasum -a 256 X1T-N_readback.bin
 ```
 
-当前改版的 128 KiB Flash 读回镜像 SHA-256 为 `780693db586c6c407d17390897f6196cfe58382978ea7dccb95501286895002a`。读回完成后可运行 `dfu-programmer atxmega128b1 launch` 退出 DFU，再拔掉 USB、装电池开机。
+尼康改版的 128 KiB Flash 读回镜像 SHA-256 为 `780693db586c6c407d17390897f6196cfe58382978ea7dccb95501286895002a`。读回完成后可运行 `dfu-programmer atxmega128b1 launch` 退出 DFU，再拔掉 USB、装电池开机。
 
-1. 长按 `CH/OK` 约 2 秒进入 `Fn`。转动拨轮选中 `05`，按 `GR` 进入编辑，选中 `Lo`，再按 `GR` 确认、按 `MODE` 退出。 [神牛 X1N 说明书](https://godox.com/static/upload/file/20230226/1677396354118826.pdf)
-2. 将 AD200 Pro II 设为无线接收，频道、组别和无线 ID 与引闪器匹配。在 X1T-N 上将对应组设为 `M`，先调到整档 `1/256`，再向低功率调一格。引闪器 LCD 显示 `1/Lo`，灯端显示 `1/512`。向高功率调一格应回到 `1/256`。
+1. 长按 `CH/OK` 约 2 秒进入 `Fn`。转动拨轮选中 `05`，按 `GR` 进入编辑。尼康选 `Lo`，佳能和索尼选 `1/256`（佳能部分界面显示 `on`）。按 `GR` 确认，按 `MODE` 退出。 [神牛 X1 系列说明书](https://www.godox.com/product-d/X1C.html)
+2. 将 AD200 Pro II 设为无线接收，频道、组别和无线 ID 与引闪器匹配。在引闪器上将对应组设为 `M`，先调到整档 `1/256`，再向低功率调一格。引闪器应显示 `Lo`，灯端应显示 `1/512`。向高功率调一格应回到 `1/256`。
 3. 分别在 `1/256` 和 `Lo` 按 `TEST` 试闪，记录灯端显示的功率和是否正常出光。若要比较实际输出，固定相机曝光、灯距和环境光，分别拍摄相同目标，或用闪光测光表对比。
-4. 确认设置后等几秒再关机，开机后检查 `C.Fn-05` 和组功率是否保存。想恢复原有的 `1/256` 下限，可将 `C.Fn-05` 切回 `1/256`。
+4. 确认设置后等几秒再关机，开机后检查 `C.Fn-05` 和组功率是否保存。尼康版可将 `C.Fn-05` 切回 `1/256`。佳能和索尼可将它切回 `1/128`，关闭扩展档位。
 
 ### 实机照片
 

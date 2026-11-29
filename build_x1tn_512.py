@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Build the X1T-N V25 1/512 firmware from the unmodified factory .fri."""
+"""Build 1/512 firmware for X1T-N V25, X1T-C V27, or X1T-S V19."""
 
 import argparse
 import hashlib
@@ -7,6 +7,8 @@ from pathlib import Path
 import struct
 import subprocess
 import tempfile
+
+from x1t_avr_ports import PORTS
 
 
 FACTORY_SHA256 = "e158589b9d21e832ba90ee9a6f83bcd17b5a8558f5cc04181295da9d4636aba8"
@@ -373,8 +375,10 @@ def rotate(data, decode):
 def read_firmware(package):
     decoded = rotate(package, decode=True)
     header, text = decoded[:32], decoded[32:]
-    if header[:6] != b"X1T-N\0" or header[16:] != hashlib.md5(text).digest():
-        raise ValueError("Invalid X1T-N header or Intel HEX digest")
+    if header[:6] not in (b"X1T-N\0", b"X1T-C\0", b"X1T-S\0"):
+        raise ValueError("Invalid X1T-N, X1T-C, or X1T-S firmware header")
+    if header[16:] != hashlib.md5(text).digest():
+        raise ValueError("Invalid Intel HEX digest")
     lines = text.split(b"\r\n")
     if lines[-2:] != [b":00000001FF", b""]:
         raise ValueError("Invalid Intel HEX end of file")
@@ -409,7 +413,7 @@ def write_firmware(header, image, lengths):
     return rotate(header + hashlib.md5(text).digest() + text, decode=False)
 
 
-def assemble(toolchain_dir):
+def assemble(toolchain_dir, assembly=PATCH_ASM, text_start=TABLE_START, digits_start=DIGITS_START):
     def run(name, *args):
         binary = toolchain_dir / name if toolchain_dir else name
         return subprocess.check_output([binary, *args], text=True)
@@ -421,24 +425,31 @@ def assemble(toolchain_dir):
         code = source.with_suffix(".bin")
         digits = source.with_suffix(".digits")
         layout = source.with_suffix(".ld")
-        source.write_text(PATCH_ASM, encoding="ascii")
+        source.write_text(assembly, encoding="ascii")
+        digits_layout = (
+            f"    .digits {digits_start:#x} : {{ *(.digits) }}\n"
+            if digits_start is not None
+            else ""
+        )
         layout.write_text(
             "SECTIONS {\n"
-            f"    .text {TABLE_START:#x} : {{ *(.text) }}\n"
-            f"    .digits {DIGITS_START:#x} : {{ *(.digits) }}\n"
+            f"    .text {text_start:#x} : {{ *(.text) }}\n"
+            f"{digits_layout}"
             "}\n",
             encoding="ascii",
         )
         run("avr-as", "-mmcu=atxmega128a4u", "-o", obj, source)
         run("avr-ld", "-m", "avrxmega7", "-T", layout, obj, "-o", elf)
         run("avr-objcopy", "-O", "binary", "--only-section=.text", elf, code)
-        run("avr-objcopy", "-O", "binary", "--only-section=.digits", elf, digits)
+        if digits_start is not None:
+            run("avr-objcopy", "-O", "binary", "--only-section=.digits", elf, digits)
         symbols = {}
         for line in run("avr-nm", "-P", elf).splitlines():
             columns = line.split()
             if len(columns) >= 3 and columns[1] in ("T", "t"):
                 symbols[columns[0]] = int(columns[2], 16)
-        return code.read_bytes(), digits.read_bytes(), symbols
+        digit_code = digits.read_bytes() if digits_start is not None else b""
+        return code.read_bytes(), digit_code, symbols
 
 
 def avr_jump(address):
@@ -455,12 +466,46 @@ def stock_rf_value(image, index):
 
 
 def build(package, toolchain_dir):
-    if hashlib.sha256(package).hexdigest() != FACTORY_SHA256:
-        raise ValueError("Expected the original X1T-N_V25.fri with the known SHA-256")
+    digest = hashlib.sha256(package).hexdigest()
+    port = PORTS.get(digest)
+    if digest != FACTORY_SHA256 and port is None:
+        raise ValueError("Expected the exact factory X1T-N V25, X1T-C V27, or X1T-S V19 .fri")
     header, image, lengths = read_firmware(package)
     if write_firmware(header, image, lengths) != package:
         raise ValueError("Factory package did not round-trip")
+    if port is not None:
+        if not header.startswith(port.header):
+            raise ValueError("Factory digest and model header disagree")
+        apply_port(image, lengths, port, toolchain_dir)
+    else:
+        apply_nikon_patch(image, toolchain_dir)
 
+    result = write_firmware(header, image, lengths)
+    checked_header, checked_image, checked_lengths = read_firmware(result)
+    if (checked_header, checked_image, checked_lengths) != (header, image, lengths):
+        raise ValueError("Patched package failed round-trip validation")
+    return result
+
+
+def apply_port(image, lengths, port, toolchain_dir):
+    # Keep the original code, lookup tables and startup data at their existing
+    # addresses. The approved HEX file uses 16-bit byte addresses.
+    start = len(image)
+    code, _, symbols = assemble(toolchain_dir, port.assembly, start, None)
+    if start % 2 or not code or len(code) % 2 or start + len(code) > 0x10000:
+        raise ValueError("Port code does not fit the AVR application image")
+    for address, label in port.hooks.items():
+        target = symbols[label]
+        if not 0 <= address <= start - 4 or not start <= target < start + len(code):
+            raise ValueError(f"Port hook outside its expected range at {address:#06x}")
+        image[address : address + 4] = avr_jump(target)
+    image.extend(code)
+    # Continue the vendor's 16-byte record layout through the appended code.
+    last_record = start - lengths.pop()
+    lengths.extend(min(16, len(image) - address) for address in range(last_record, len(image), 16))
+
+
+def apply_nikon_patch(image, toolchain_dir):
     expected_rf = {
         step * 2: (step * 10 + 1) // 3 for step in range(25)
     }
@@ -485,12 +530,6 @@ def build(package, toolchain_dir):
         if image[address : address + len(expected)] != expected:
             raise ValueError(f"Unexpected bytes at {address:#06x}")
         image[address : address + len(expected)] = replacement
-
-    result = write_firmware(header, image, lengths)
-    checked_header, checked_image, checked_lengths = read_firmware(result)
-    if (checked_header, checked_image, checked_lengths) != (header, image, lengths):
-        raise ValueError("Patched package failed round-trip validation")
-    return result
 
 
 def main():
