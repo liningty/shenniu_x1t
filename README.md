@@ -2,15 +2,25 @@
 
 ## 项目概述
 
-这是一个针对尼康版神牛 X1T-N V25 的第三方固件补丁，目的是让旧款引闪器可以无线设置 AD200 Pro II 的 `1/512` 功率。Python 构建脚本以原厂 `.fri` 为输入，校验文件后应用 AVR 补丁并生成可刷写的固件包。
+本项目研究为神牛 X1T 系列引闪器增加 AD200 Pro II 的 `1/512` 无线功率设置。已发布的改版基于尼康版 X1T-N V25。Python 构建脚本以原厂 `.fri` 为输入，校验文件后应用 AVR 补丁并生成可刷写的固件包。
 
 手动闪光（`M`）的 `C.Fn-05` 提供 `1/128`、`1/256` 和 `Lo` 三种功率下限。选择 `Lo` 后，从整档 `1/256` 再降低一格即可到 `1/512`。频闪（`Multi`）在此设置下的功率下限为 `1/256`。
 
-**适用型号为 X1T-N（Nikon）。** 本补丁依赖 V25 的指令地址和原厂文件校验值。X1T-C（Canon）、X1T-S（Sony）、X1T-F（Fujifilm）、X1T-O（Olympus）使用各自的固件，需要分别适配和实机验证。 [神牛 X1 系列固件](https://www.godox.com/product-d/X1C.html)
-
 实测 X1T-N 的 USB DFU ID 为 `03eb:2fea`，对应 Atmel（现 Microchip）`ATxmega128B1` 主控，配有 128 KiB 程序 Flash 和 2 KiB EEPROM。 [Microchip 数据手册](https://ww1.microchip.com/downloads/en/DeviceDoc/Atmel-8330-8-and-16-bit-AVR-Microcontroller-XMEGA-B-ATxmega64B1-ATxmega128B1_Datasheet.pdf)
 
-可直接下载已构建的 `X1T-N_V25_512.fri`，确认机身型号后按第 2 节刷写。 [GitHub Release](https://github.com/liningty/shenniu_x1t/releases/tag/x1t-n-v25-512)
+## 各版本适配与实机验证
+
+| 型号 | 已比对的原厂固件 | 硬件平台与封装 | 原厂升级工具 | 改版状态 |
+| --- | --- | --- | --- | --- |
+| X1T-N（Nikon） | `X1T-N_V25.fri` | AVR · `.fri` | G1 | 已发布。实机确认刷写、读回和 AD200 Pro II 的 `1/512` 档位显示，光输出待测量 |
+| X1T-C（Canon） | `X1T-C_V27.fri` | AVR · `.fri` | G1 | 已比对原厂固件，待移植和实机验证 |
+| X1T-S（Sony） | `X1T-S_V19.fri` | AVR · `.fri` | G1 | 已比对原厂固件，待移植和实机验证 |
+| X1T-F（Fujifilm） | `X1T-F_V07.dfu` | ARM Thumb · DfuSe | G2 | 已比对原厂固件，待移植和实机验证 |
+| X1T-O（Olympus / Panasonic） | `X1T-O_V06.dfu` | ARM Thumb · DfuSe | G2 | 已比对原厂固件，待移植和实机验证 |
+
+Canon 和 Sony 的固件封装与尼康版同属 `.fri`。逐一比对尼康 V25 的 23 处补丁入口，同地址的原始字节均不一致。Fujifilm 和 Olympus 的 `.dfu` 使用 ARM 指令和 DfuSe 封装，需要按各自固件移植。 [神牛 X1 系列固件](https://www.godox.com/product-d/X1C.html) · [神牛原厂升级工具](https://godox.com/firmware-launcher-installers/)
+
+移植后，每个型号都要用对应实机验证刷写与启动、`1/256` 和 `1/512` 档位、AD200 Pro II 的功率同步与试闪，以及关机后设置保存。当前发布的 `X1T-N_V25_512.fri` 用于尼康版 X1T-N，刷写按第 2 节操作。 [GitHub Release](https://github.com/liningty/shenniu_x1t/releases/tag/x1t-n-v25-512)
 
 ## 1. 运行程序并生成固件
 
