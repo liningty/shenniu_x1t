@@ -8,6 +8,26 @@
 
 实测 X1T-N 的 USB DFU ID 为 `03eb:2fea`，对应 Atmel（现 Microchip）`ATxmega128B1` 主控，配有 128 KiB 程序 Flash 和 2 KiB EEPROM。 [Microchip 数据手册](https://ww1.microchip.com/downloads/en/DeviceDoc/Atmel-8330-8-and-16-bit-AVR-Microcontroller-XMEGA-B-ATxmega64B1-ATxmega128B1_Datasheet.pdf)
 
+## AD200 Pro II + R200 无线 TTL HSS 实验版
+
+这是用于 **AD200 Pro II 灯体**的 V1.05 实验补丁。原厂固件在所分析的无线 TTL 路径中，会让 `R200/AD-S200` 灯头类型在收到 HSS 请求后执行一次普通闪光。补丁改动文件偏移 `0xDA78` 的一个字节，使这一分支进入原厂 HSS PWM 流程，继续使用该类型的原厂脉冲参数。两个子类型共用此分支。
+
+实验固件 SHA-256 为 `3f0c5d4a25ae61d97cca008c15f5bf8581f4b7784dab8a700e6dbbec29d40b73`。 [GitHub 实验版及固件下载](https://github.com/liningty/shenniu_x1t/releases/tag/ad200proii-v1.05-ttl-hss-experimental)
+
+构建需要 Python 3。脚本只接受与神牛原厂 V1.05 的 SHA-256 匹配的 `.bin`，输出路径须为新文件。 [神牛原厂 V1.05](https://godox.com/firmware-flash_3/)
+
+```sh
+python3 build_ad200proii_hss.py Godox_AD200ProII_V1.05/AD200ProII_V1.05.bin AD200ProII_V1.05_TTL_HSS_EXPERIMENTAL.bin
+```
+
+在已安装 Unicorn 2.1.4 的 Python 环境中，可以复现离线验证。
+
+```sh
+python3 tests/verify_ad200proii_hss.py Godox_AD200ProII_V1.05/AD200ProII_V1.05.bin AD200ProII_V1.05_TTL_HSS_EXPERIMENTAL.bin
+```
+
+112 组模拟覆盖两个无线接收入口、普通同步、HSS 请求和不同灯头。模拟记录了定时器写入。G3 实机刷写、出光均匀性及灯管和驱动电路的耐受性均待验证。神牛标注 R200 不支持 HSS，实验固件不应作为已验证的日常固件使用。 [R200 说明书](https://www.godox.com/static/upload/file/20230410/1681096036423293.pdf)
+
 ## 各版本适配与实机验证
 
 | 型号 | 已比对的原厂固件 | 硬件平台与封装 | 原厂升级工具 | 改版状态 |
